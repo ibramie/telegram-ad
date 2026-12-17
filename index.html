@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إعلان</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{font-family:sans-serif;margin:0;padding:32px 16px;text-align:center;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000)}
+button{width:100%;padding:16px;margin-top:16px;font-size:18px;border:0;border-radius:12px;background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
+button:disabled{opacity:.4}
+#link{word-break:break-all;direction:ltr;opacity:.7}
+#bar{font-size:22px;margin-top:20px;direction:ltr}
+</style>
+</head>
+<body>
+<h2>📺 إعلان</h2>
+<p id="link"></p>
+<button id="open">🔗 فتح الرابط</button>
+<div id="bar"></div>
+<button id="claim" disabled>🎁 استلام المكافأة</button>
+<script>
+var tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+var q = new URLSearchParams(location.search);
+var url = q.get("u") || "";
+var token = q.get("t") || "";
+var wait = parseInt(q.get("w"), 10) || 10;
+var start = 0;
+var openBtn = document.getElementById("open");
+var claimBtn = document.getElementById("claim");
+var bar = document.getElementById("bar");
+var ok = /^https?:\/\//i.test(url) && token !== "";
+document.getElementById("link").textContent = ok ? url : "الإعلان غير صالح";
+openBtn.disabled = !ok;
+
+function tick() {
+  var p = Math.min(wait, Math.floor((Date.now() - start) / 1000));
+  bar.textContent = "🟦".repeat(p) + "⬜".repeat(wait - p);
+  if (p >= wait) { claimBtn.disabled = false; return; }
+  setTimeout(tick, 300);
+}
+
+openBtn.onclick = function () {
+  if (/^https?:\/\/(t\.me|telegram\.me)\//i.test(url)) { tg.openTelegramLink(url); }
+  else { tg.openLink(url); }
+  if (!start) { start = Date.now(); tick(); }
+};
+
+claimBtn.onclick = function () {
+  claimBtn.disabled = true;
+  tg.sendData("lk:" + token);
+};
+</script>
+</body>
+</html>
