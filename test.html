@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار الإشارة</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{font-family:sans-serif;margin:0;padding:16px;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000)}
+button{width:100%;padding:12px;margin:6px 0;font-size:16px;border:0;border-radius:10px;background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
+pre{white-space:pre-wrap;direction:ltr;font-size:12px;background:rgba(128,128,128,.15);padding:8px;border-radius:8px;max-height:160px;overflow:auto}
+iframe{width:100%;height:260px;border:1px solid #888;border-radius:8px}
+</style>
+</head>
+<body>
+<h3>🧪 اختبار الإشارة</h3>
+<p>العدّاد: <b id="sec">0</b> / 4 ثوانٍ (يُحسب والصفحة ظاهرة فقط)</p>
+<button id="b1">🔗 فتح رابط تيليجرام (اختبار التصغير)</button>
+<button id="b2">📡 إرسال إشارة يدوياً (POST)</button>
+<button id="b3">📡 إرسال إشارة يدوياً (GET)</button>
+<pre id="log"></pre>
+<p>الموقع المعروض داخل الصفحة:</p>
+<iframe id="fr"></iframe>
+<script>
+var tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+var q = new URLSearchParams(location.search);
+var hook = q.get("h") || "";
+var frameUrl = q.get("f") || "https://example.com";
+var logEl = document.getElementById("log");
+function log(s) {
+  logEl.textContent = new Date().toLocaleTimeString() + "  " + s + "\n" + logEl.textContent;
+}
+log("version=" + tg.version + " platform=" + tg.platform + " isActive=" + tg.isActive);
+log(hook ? "رابط الإشارة موجود" : "⚠️ لا يوجد رابط إشارة في عنوان الصفحة");
+
+var sent = {};
+function ping(type, viaGet) {
+  if (!hook) { log("لا يمكن الإرسال: لا يوجد رابط"); return; }
+  if (sent[type]) { return; }
+  sent[type] = 1;
+  try {
+    if (viaGet) {
+      new Image().src = hook;
+    } else {
+      fetch(hook, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({ type: type, t: Date.now() }) });
+    }
+    log("أُرسلت إشارة: " + type);
+  } catch (e) {
+    log("فشل الإرسال: " + e);
+  }
+}
+
+var secs = 0;
+function isOn() {
+  return document.visibilityState === "visible" && tg.isActive !== false;
+}
+setInterval(function () {
+  if (isOn()) {
+    secs++;
+  } else {
+    if (secs > 0) { log("خرج قبل الوقت، صُفّر العدّاد"); }
+    secs = 0;
+  }
+  document.getElementById("sec").textContent = secs;
+  if (secs >= 4) { ping("page4", false); }
+}, 1000);
+
+try {
+  tg.onEvent("activated", function () { log("event: activated"); });
+  tg.onEvent("deactivated", function () { log("event: deactivated"); });
+} catch (e) {}
+document.addEventListener("visibilitychange", function () { log("visibility: " + document.visibilityState); });
+
+document.getElementById("b1").onclick = function () {
+  ping("tg", false);
+  setTimeout(function () { tg.openTelegramLink("https://t.me/telegram"); }, 300);
+};
+document.getElementById("b2").onclick = function () { sent["manual_post"] = 0; ping("manual_post", false); };
+document.getElementById("b3").onclick = function () { sent["manual_get"] = 0; ping("manual_get", true); };
+
+var fr = document.getElementById("fr");
+fr.onload = function () { log("iframe: حدث load (قد يحدث حتى لو الموقع محجوب)"); };
+fr.src = frameUrl;
+</script>
+</body>
+</html>
