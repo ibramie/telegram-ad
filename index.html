@@ -2,56 +2,83 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>إعلان</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-body{font-family:sans-serif;margin:0;padding:32px 16px;text-align:center;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000)}
-button{width:100%;padding:16px;margin-top:16px;font-size:18px;border:0;border-radius:12px;background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
-button:disabled{opacity:.4}
-#link{word-break:break-all;direction:ltr;opacity:.7}
-#bar{font-size:22px;margin-top:20px;direction:ltr}
+html,body{height:100%;margin:0}
+body{font-family:sans-serif;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000);display:flex;flex-direction:column}
+#top{padding:10px 12px;text-align:center;font-size:15px}
+#bar{direction:ltr;display:block;font-size:18px;margin-top:4px}
+button{padding:12px 20px;margin-top:8px;font-size:16px;border:0;border-radius:10px;background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
+#frame{flex:1;border:0;width:100%;background:#fff}
+#tgbox{padding:40px 16px;text-align:center}
 </style>
 </head>
 <body>
-<h2>📺 إعلان</h2>
-<p id="link"></p>
-<button id="open">🔗 فتح الرابط</button>
-<div id="bar"></div>
-<button id="claim" disabled>🎁 استلام المكافأة</button>
+<div id="top"><span id="msg"></span><span id="bar"></span><button id="done" style="display:none">✅ العودة للمحادثة</button></div>
+<div id="tgbox" style="display:none"><p>جارٍ فتح الرابط…</p><button id="open">🔗 فتح الرابط</button></div>
+<iframe id="frame" style="display:none" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
 <script>
 var tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 var q = new URLSearchParams(location.search);
-var url = q.get("u") || "";
 var token = q.get("t") || "";
-var wait = parseInt(q.get("w"), 10) || 10;
-var start = 0;
-var openBtn = document.getElementById("open");
-var claimBtn = document.getElementById("claim");
+var hook = q.get("h") || "";
+var url = q.get("u") || "";
+var kind = q.get("k") === "tg" ? "tg" : "web";
+var NEED = 4;
+var valid = /^https?:\/\//i.test(url) && token !== "" && hook !== "";
+var sent = false;
+var msg = document.getElementById("msg");
 var bar = document.getElementById("bar");
-var ok = /^https?:\/\//i.test(url) && token !== "";
-document.getElementById("link").textContent = ok ? url : "الإعلان غير صالح";
-openBtn.disabled = !ok;
+var done = document.getElementById("done");
 
-function tick() {
-  var p = Math.min(wait, Math.floor((Date.now() - start) / 1000));
-  bar.textContent = "🟦".repeat(p) + "⬜".repeat(wait - p);
-  if (p >= wait) { claimBtn.disabled = false; return; }
-  setTimeout(tick, 300);
+function ping() {
+  if (sent || !hook) { return; }
+  sent = true;
+  try {
+    fetch(hook, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({ t: token, k: kind }) });
+  } catch (e) {}
 }
 
-openBtn.onclick = function () {
-  if (/^https?:\/\/(t\.me|telegram\.me)\//i.test(url)) { tg.openTelegramLink(url); }
-  else { tg.openLink(url); }
-  if (!start) { start = Date.now(); tick(); }
-};
+function openTg() {
+  var l = url.replace(/^https?:\/\/(telegram\.me|telegram\.dog)\//i, "https://t.me/");
+  try { tg.openTelegramLink(l); } catch (e) {}
+}
 
-claimBtn.onclick = function () {
-  claimBtn.disabled = true;
-  tg.sendData("lk:" + token);
-};
+done.onclick = function () { tg.close(); };
+
+if (!valid) {
+  msg.textContent = "الإعلان غير صالح، ارجع للمحادثة واضغط الزر من جديد.";
+} else if (kind === "tg") {
+  document.getElementById("tgbox").style.display = "block";
+  ping();
+  setTimeout(openTg, 300);
+  document.getElementById("open").onclick = openTg;
+} else {
+  var fr = document.getElementById("frame");
+  fr.style.display = "block";
+  fr.src = url;
+  var secs = 0;
+  var shown = function () {
+    return document.visibilityState === "visible" && tg.isActive !== false;
+  };
+  setInterval(function () {
+    if (sent) { return; }
+    if (shown()) { secs++; } else { secs = 0; }
+    var p = Math.min(secs, NEED);
+    bar.textContent = "🟦".repeat(p) + "⬜".repeat(NEED - p);
+    msg.textContent = "ابقَ في الصفحة " + (NEED - p) + " ثوانٍ";
+    if (secs >= NEED) {
+      ping();
+      msg.textContent = "✅ تم احتساب المشاهدة، ستظهر المكافأة في المحادثة.";
+      bar.textContent = "";
+      done.style.display = "inline-block";
+    }
+  }, 1000);
+}
 </script>
 </body>
 </html>
