@@ -8,16 +8,16 @@
 <style>
 html,body{height:100%;margin:0}
 body{font-family:sans-serif;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000);display:flex;flex-direction:column}
-#top{padding:10px 12px;text-align:center;font-size:15px}
-#bar{direction:ltr;display:block;font-size:18px;margin-top:4px}
-button{padding:12px 20px;margin-top:8px;font-size:16px;border:0;border-radius:10px;background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
+#msg{padding:16px;text-align:center;font-size:15px}
+#msg:empty{display:none}
+button{padding:12px 20px;margin-top:10px;font-size:16px;border:0;border-radius:10px;background:var(--tg-theme-button-color,#2481cc);color:var(--tg-theme-button-text-color,#fff)}
 #frame{flex:1;border:0;width:100%;background:#fff}
 #tgbox{padding:40px 16px;text-align:center}
 </style>
 </head>
 <body>
-<div id="top"><span id="msg"></span><span id="bar"></span><button id="done" style="display:none">✅ العودة للمحادثة</button></div>
-<div id="tgbox" style="display:none"><p>جارٍ فتح الرابط…</p><button id="open">🔗 فتح الرابط</button></div>
+<div id="msg"></div>
+<div id="tgbox" style="display:none"><p id="tgtxt">جارٍ فتح الرابط…</p><button id="open" style="display:none">🔗 فتح الرابط مرة أخرى</button></div>
 <iframe id="frame" style="display:none" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
 <script>
 var tg = window.Telegram.WebApp;
@@ -31,52 +31,44 @@ var kind = q.get("k") === "tg" ? "tg" : "web";
 var NEED = 4;
 var valid = /^https?:\/\//i.test(url) && token !== "" && hook !== "";
 var sent = false;
-var msg = document.getElementById("msg");
-var bar = document.getElementById("bar");
-var done = document.getElementById("done");
 
+// إشارة واحدة فقط للبوت
 function ping() {
-  if (sent || !hook) { return; }
+  if (sent || !hook) { return Promise.resolve(); }
   sent = true;
+  var body = JSON.stringify({ t: token, k: kind });
   try {
-    fetch(hook, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({ t: token, k: kind }) });
-  } catch (e) {}
+    return fetch(hook, { method: "POST", mode: "no-cors", keepalive: true, body: body }).catch(function () {});
+  } catch (e) {
+    try { navigator.sendBeacon(hook, body); } catch (e2) {}
+    return Promise.resolve();
+  }
 }
 
 function openTg() {
   var l = url.replace(/^https?:\/\/(telegram\.me|telegram\.dog)\//i, "https://t.me/");
   try { tg.openTelegramLink(l); } catch (e) {}
+  document.getElementById("tgtxt").textContent = "✅ تم فتح الرابط. ارجع لمحادثة البوت وستصلك المكافأة بعد قليل.";
+  document.getElementById("open").style.display = "inline-block";
 }
 
-done.onclick = function () { tg.close(); };
-
 if (!valid) {
-  msg.textContent = "الإعلان غير صالح، ارجع للمحادثة واضغط الزر من جديد.";
+  document.getElementById("msg").textContent = "الإعلان غير صالح، ارجع للمحادثة واضغط الزر من جديد.";
 } else if (kind === "tg") {
   document.getElementById("tgbox").style.display = "block";
-  ping();
-  setTimeout(openTg, 300);
   document.getElementById("open").onclick = openTg;
+  // نتأكد أن الإشارة خرجت قبل التحويل (بحد أقصى 1.5 ثانية)
+  Promise.race([ping(), new Promise(function (r) { setTimeout(r, 1500); })]).then(openTg);
 } else {
   var fr = document.getElementById("frame");
   fr.style.display = "block";
   fr.src = url;
+  // عدّاد صامت: يُحسب فقط والصفحة ظاهرة، ويُصفَّر عند الخروج
   var secs = 0;
-  var shown = function () {
-    return document.visibilityState === "visible" && tg.isActive !== false;
-  };
   setInterval(function () {
     if (sent) { return; }
-    if (shown()) { secs++; } else { secs = 0; }
-    var p = Math.min(secs, NEED);
-    bar.textContent = "🟦".repeat(p) + "⬜".repeat(NEED - p);
-    msg.textContent = "ابقَ في الصفحة " + (NEED - p) + " ثوانٍ";
-    if (secs >= NEED) {
-      ping();
-      msg.textContent = "✅ تم احتساب المشاهدة، ستظهر المكافأة في المحادثة.";
-      bar.textContent = "";
-      done.style.display = "inline-block";
-    }
+    if (document.visibilityState === "visible" && tg.isActive !== false) { secs++; } else { secs = 0; }
+    if (secs >= NEED) { ping(); }
   }, 1000);
 }
 </script>
