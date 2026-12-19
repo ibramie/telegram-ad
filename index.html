@@ -21,7 +21,7 @@ button{padding:12px 20px;margin-top:10px;font-size:16px;border:0;border-radius:1
 <div id="tgbox" style="display:none"><p id="tgtxt">جارٍ فتح الرابط…</p><button id="open" style="display:none">🔗 فتح الرابط مرة أخرى</button></div>
 <iframe id="frame" style="display:none" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
 <script>
-var DEBUGP = true; // اجعلها false بعد نجاح التجربة
+var DEBUGP = false;
 function dlog(x) { if (DEBUGP) { var d = document.getElementById("dbg"); d.textContent += x + " | "; } }
 var tg = window.Telegram.WebApp;
 tg.ready();
