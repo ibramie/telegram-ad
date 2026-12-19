@@ -53,6 +53,11 @@ function ping() {
   var body = JSON.stringify({ t: token, k: kind });
   dlog("ping->");
   try {
+    var sep = hook.indexOf("?") >= 0 ? "&" : "?";
+    new Image().src = hook + sep + "t=" + encodeURIComponent(token) + "&k=" + kind + "&r=" + Date.now();
+    dlog("get");
+  } catch (e0) {}
+  try {
     return fetch(hook, { method: "POST", mode: "no-cors", keepalive: true, body: body }).then(function () { dlog("sent-ok"); }).catch(function (e) { dlog("fetch-err " + e); });
   } catch (e) {
     try { navigator.sendBeacon(hook, body); } catch (e2) {}
