@@ -17,9 +17,12 @@ button{padding:12px 20px;margin-top:10px;font-size:16px;border:0;border-radius:1
 </head>
 <body>
 <div id="msg"></div>
+<div id="dbg" style="font:11px monospace;color:#888;padding:4px 8px;direction:ltr;text-align:left;word-break:break-all"></div>
 <div id="tgbox" style="display:none"><p id="tgtxt">جارٍ فتح الرابط…</p><button id="open" style="display:none">🔗 فتح الرابط مرة أخرى</button></div>
 <iframe id="frame" style="display:none" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
 <script>
+var DEBUGP = true; // اجعلها false بعد نجاح التجربة
+function dlog(x) { if (DEBUGP) { var d = document.getElementById("dbg"); d.textContent += x + " | "; } }
 var tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
@@ -31,14 +34,16 @@ var kind = q.get("k") === "tg" ? "tg" : "web";
 var NEED = 4;
 var valid = /^https?:\/\//i.test(url) && token !== "" && hook !== "";
 var sent = false;
+dlog("v3 kind=" + kind + " tok=" + (token ? "ok" : "NO") + " hook=" + (hook ? hook.slice(0, 45) : "NO") + " url=" + (valid ? "ok" : "bad"));
 
 // إشارة واحدة فقط للبوت
 function ping() {
   if (sent || !hook) { return Promise.resolve(); }
   sent = true;
   var body = JSON.stringify({ t: token, k: kind });
+  dlog("ping->");
   try {
-    return fetch(hook, { method: "POST", mode: "no-cors", keepalive: true, body: body }).catch(function () {});
+    return fetch(hook, { method: "POST", mode: "no-cors", keepalive: true, body: body }).then(function () { dlog("sent-ok"); }).catch(function (e) { dlog("fetch-err " + e); });
   } catch (e) {
     try { navigator.sendBeacon(hook, body); } catch (e2) {}
     return Promise.resolve();
@@ -68,7 +73,7 @@ if (!valid) {
   setInterval(function () {
     if (sent) { return; }
     if (document.visibilityState === "visible" && tg.isActive !== false) { secs++; } else { secs = 0; }
-    if (secs >= NEED) { ping(); }
+    if (secs >= NEED) { ping(); } else if (secs > 0) { dlog("s" + secs); }
   }, 1000);
 }
 </script>
