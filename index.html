@@ -34,6 +34,16 @@ var kind = q.get("k") === "tg" ? "tg" : "web";
 var NEED = 4;
 var valid = /^https?:\/\//i.test(url) && token !== "" && hook !== "";
 var sent = false;
+if (DEBUGP && hook) {
+  var tb = document.createElement("button");
+  tb.textContent = "اختبار الرابط";
+  tb.onclick = function () { try { tg.openLink(hook); } catch (e) { location.href = hook; } };
+  document.body.appendChild(tb);
+  var th = document.createElement("div");
+  th.style.cssText = "font:10px monospace;direction:ltr;word-break:break-all;padding:6px;color:#888";
+  th.textContent = hook;
+  document.body.appendChild(th);
+}
 dlog("v3 kind=" + kind + " tok=" + (token ? "ok" : "NO") + " hook=" + (hook ? hook.slice(0, 45) : "NO") + " url=" + (valid ? "ok" : "bad"));
 
 // إشارة واحدة فقط للبوت
